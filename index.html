@@ -2501,183 +2501,6 @@ movable(pn,pnGrip,"mynotes-pnavpos");
   window.__pt={E:E,open:openPT};
 })();
 
-/* === SMART INTERACTIVE 2D WORLD MAP === */
-(function(){
-  var css=document.createElement("style");
-  css.textContent="#sMapOv{position:fixed;inset:0;z-index:45;background:#0b1120;color:#e8eaee;display:none;flex-direction:column;font-family:'Inter','Noto Sans Bengali',system-ui,sans-serif}"+
-    "#sMapOv.on{display:flex}"+
-    "#sMapOv .smTop{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));background:#12141a;border-bottom:1px solid #2c2f37;z-index:10}"+
-    "#sMapOv .smTop h3{margin:0;font-size:16px;font-weight:700;margin-right:4px}"+
-    "#sMapOv .smSw{position:relative;flex:1;min-width:160px;max-width:340px}"+
-    "#sMapOv input[type=search]{width:100%;background:#262932;color:#e8eaee;border:1px solid #343843;border-radius:10px;padding:8px 12px;font-size:15px;outline:none}"+
-    "#sMapOv input[type=search]:focus{border-color:#d4ff3a}"+
-    "#sMapSug{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);background:#1b1d23;border:1px solid #2c2f37;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.55);max-height:280px;overflow:auto;z-index:20}"+
-    "#sMapSug button{display:block;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid #2a2d36;color:#e8eaee;padding:10px 12px;font-size:14px;cursor:pointer;border-radius:0}"+
-    "#sMapSug button:hover{background:#2a2d36;color:#d4ff3a}"+
-    "#sMapOv .smTop button,#sMapOv .smTop select{background:#262932;color:#e8eaee;border:1px solid #343843;border-radius:10px;min-height:38px;padding:4px 12px;font-size:14px;cursor:pointer}"+
-    "#sMapOv .smTop button:hover{border-color:#d4ff3a}"+
-    "#sMapOv .smTop .go{background:#d4ff3a;color:#101114;border-color:#d4ff3a;font-weight:700}"+
-    "#sMapBody{flex:1;position:relative;min-height:0;overflow:hidden}"+
-    "#sMapCanvas{position:absolute;inset:0;background:#0f172a;z-index:1}"+
-    "#sMapLoad{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(18,20,26,.92);color:#e8eaee;padding:12px 20px;border-radius:12px;border:1px solid #2c2f37;z-index:15;display:none;font-size:14px}"+
-    "#sMapCard{position:absolute;right:14px;top:14px;width:min(330px,calc(100vw - 28px));max-height:calc(100% - 28px);overflow:auto;background:rgba(20,23,31,.95);backdrop-filter:blur(10px);border:1px solid #343843;border-radius:16px;padding:14px;box-shadow:0 12px 32px rgba(0,0,0,.5);z-index:12;display:none}"+
-    "#sMapCard.on{display:block}"+
-    "#sMapCard .ch{display:flex;gap:12px;align-items:center;margin-bottom:10px}"+
-    "#sMapCard img.fl{width:64px;height:42px;object-fit:cover;border-radius:6px;border:1px solid #3a3f4b;background:#111}"+
-    "#sMapCard h2{margin:0;font-size:20px;line-height:1.2}"+
-    "#sMapCard .sub{font-size:12px;color:#9aa0ab;margin-top:2px}"+
-    "#sMapCard table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:6px}"+
-    "#sMapCard td{padding:6px 0;border-bottom:1px solid #2a2d36;vertical-align:top}"+
-    "#sMapCard td:first-child{color:#9aa0ab;width:40%;padding-right:8px}"+
-    "#sMapCard .cx{position:absolute;right:10px;top:10px;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;background:#262932;border:1px solid #343843;color:#e8eaee;cursor:pointer}"+
-    ".leaflet-container{background:#0f172a!important;font-family:inherit!important}"+
-    ".leaflet-control-zoom a{background:#1b1d23!important;color:#e8eaee!important;border-color:#343843!important;width:38px!important;height:38px!important;line-height:38px!important;font-size:20px!important}"+
-    ".leaflet-control-zoom a:hover{background:#2a2d36!important;color:#d4ff3a!important}";
-  document.head.appendChild(css);
-
-  var ov=document.createElement("div");
-  ov.id="sMapOv";
-  ov.innerHTML='<div class="smTop"><h3>ðŸŒ World Map</h3>'+
-    '<div class="smSw"><input id="sMapQ" type="search" placeholder="Search country (e.g. Bangladesh)â€¦"><div id="sMapSug"></div></div>'+
-    '<select id="sMapStyle" aria-label="Map style"><option value="voyager">Style: Political</option><option value="sat">Style: Satellite</option><option value="dark">Style: Dark</option><option value="osm">Style: Street</option></select>'+
-    '<button id="sMapReset" type="button">Reset view</button>'+
-    '<button id="sMapIns" type="button" class="go">Insert in page</button>'+
-    '<button id="sMapX" type="button" aria-label="Close">âœ•</button></div>'+
-    '<div id="sMapBody"><div id="sMapCanvas"></div><div id="sMapLoad">Loading interactive mapâ€¦</div><div id="sMapCard"></div></div>';
-  document.body.appendChild(ov);
-
-  var map=null,tileLayer=null,geoLayer=null,countries=[],selLayer=null,ready=false,loading=false,infoCache={};
-  var TILES={
-    voyager:{url:"https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",attr:"Â© OpenStreetMap Â© CARTO"},
-    sat:{url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",attr:"Â© Esri"},
-    dark:{url:"https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",attr:"Â© OpenStreetMap Â© CARTO"},
-    osm:{url:"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",attr:"Â© OpenStreetMap"}
-  };
-
-  function loadRes(tag,attrs){return new Promise(function(res,rej){var e=document.createElement(tag);for(var k in attrs)e[k]=attrs[k];e.onload=res;e.onerror=rej;document.head.appendChild(e)})}
-  function setLoad(m){var l=$("sMapLoad");if(!m){l.style.display="none"}else{l.textContent=m;l.style.display="block"}}
-  function setTile(key){
-    if(!map||!window.L)return;
-    if(tileLayer)map.removeLayer(tileLayer);
-    var t=TILES[key]||TILES.voyager;
-    tileLayer=L.tileLayer(t.url,{maxZoom:18,minZoom:2,attribution:t.attr,crossOrigin:true}).addTo(map);
-  }
-  function baseStyle(){return{color:"#38bdf8",weight:1,opacity:.45,fillColor:"#38bdf8",fillOpacity:.04}}
-  function hoverStyle(){return{color:"#d4ff3a",weight:2.2,opacity:.95,fillColor:"#d4ff3a",fillOpacity:.18}}
-  function activeStyle(){return{color:"#f59e0b",weight:2.6,opacity:1,fillColor:"#f59e0b",fillOpacity:.26}}
-
-  function fmtNum(n){return typeof n==="number"?n.toLocaleString():"â€”"}
-  function showCountry(feat,layer){
-    if(selLayer&&geoLayer)geoLayer.resetStyle(selLayer);
-    selLayer=layer;if(layer)layer.setStyle(activeStyle());
-    if(layer&&layer.getBounds)map.fitBounds(layer.getBounds(),{padding:[40,40],maxZoom:6,animate:true});
-    var name=(feat.properties&&feat.properties.name)||"Unknown",code=feat.id||"";
-    var card=$("sMapCard");card.classList.add("on");
-    card.innerHTML='<button class="cx" type="button" id="smCardX">âœ•</button><div class="ch"><div><h2>'+name+'</h2><div class="sub">Loading detailsâ€¦</div></div></div>';
-    $("smCardX").onclick=function(){card.classList.remove("on");if(selLayer&&geoLayer){geoLayer.resetStyle(selLayer);selLayer=null}};
-    var render=function(d){
-      if(!d){card.innerHTML='<button class="cx" type="button" id="smCardX">âœ•</button><h2>'+name+'</h2><div class="sub" style="margin-top:6px">Tap another country to explore.</div>';$("smCardX").onclick=function(){card.classList.remove("on")};return}
-      var cap=(d.capital&&d.capital[0])||"â€”";
-      var curStr="â€”";if(d.currencies){curStr=Object.keys(d.currencies).map(function(k){var c=d.currencies[k];return c.name+(c.symbol?" ("+c.symbol+")":"")}).join(", ")}
-      var langs=d.languages?Object.values(d.languages).slice(0,3).join(", "):"â€”";
-      var fl=(d.flags&&(d.flags.png||d.flags.svg))||"";
-      card.innerHTML='<button class="cx" type="button" id="smCardX">âœ•</button>'+
-        '<div class="ch">'+(fl?'<img class="fl" src="'+fl+'" alt="">':'')+'<div><h2>'+(d.name&&d.name.common||name)+'</h2><div class="sub">'+(d.region||"")+(d.subregion?" Â· "+d.subregion:"")+'</div></div></div>'+
-        '<table><tr><td>Capital</td><td><b>'+cap+'</b></td></tr>'+
-        '<tr><td>Population</td><td>'+fmtNum(d.population)+'</td></tr>'+
-        '<tr><td>Area</td><td>'+fmtNum(d.area)+' kmÂ²</td></tr>'+
-        '<tr><td>Currency</td><td>'+curStr+'</td></tr>'+
-        '<tr><td>Languages</td><td>'+langs+'</td></tr></table>';
-      $("smCardX").onclick=function(){card.classList.remove("on");if(selLayer&&geoLayer){geoLayer.resetStyle(selLayer);selLayer=null}};
-    };
-    var ck=code||name;
-    if(infoCache[ck]){render(infoCache[ck]);return}
-    var url=code&&code.length===3?("https://restcountries.com/v3.1/alpha/"+encodeURIComponent(code)):("https://restcountries.com/v3.1/name/"+encodeURIComponent(name)+"?fullText=true");
-    fetch(url).then(function(r){return r.ok?r.json():null}).then(function(arr){var d=Array.isArray(arr)?arr[0]:arr;infoCache[ck]=d;render(d)}).catch(function(){render(null)});
-  }
-
-  async function initMap(){
-    if(ready||loading)return;loading=true;setLoad("Loading interactive mapâ€¦");
-    try{
-      if(!window.L){
-        await loadRes("link",{rel:"stylesheet",href:"https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"});
-        await loadRes("script",{src:"https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"});
-      }
-      map=L.map("sMapCanvas",{center:[23.8,90.4],zoom:3,minZoom:2,maxZoom:18,worldCopyJump:true,zoomControl:true});
-      setTile($("sMapStyle").value);
-      var gj=await fetch("https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json").then(function(r){return r.json()});
-      geoLayer=L.geoJSON(gj,{
-        style:baseStyle,
-        onEachFeature:function(feat,layer){
-          var nm=(feat.properties&&feat.properties.name)||"";
-          if(nm)countries.push({name:nm,feat:feat,layer:layer});
-          layer.on({
-            mouseover:function(){if(layer!==selLayer)layer.setStyle(hoverStyle())},
-            mouseout:function(){if(layer!==selLayer)geoLayer.resetStyle(layer)},
-            click:function(ev){L.DomEvent.stopPropagation(ev);showCountry(feat,layer)}
-          });
-        }
-      }).addTo(map);
-      countries.sort(function(a,b){return a.name.localeCompare(b.name)});
-      ready=true;setLoad("");
-    }catch(e){setLoad("Internet connection needed to load the interactive map.")}
-    loading=false;
-  }
-
-  function openSmartMap(){
-    ov.classList.add("on");
-    initMap().then(function(){if(map)setTimeout(function(){map.invalidateSize()},120)});
-  }
-  function closeSmartMap(){ov.classList.remove("on");$("sMapSug").style.display="none"}
-
-  $("sMapX").onclick=closeSmartMap;
-  $("sMapStyle").onchange=function(){setTile(this.value)};
-  $("sMapReset").onclick=function(){if(map)map.setView([20,20],2,{animate:true});$("sMapCard").classList.remove("on");if(selLayer&&geoLayer){geoLayer.resetStyle(selLayer);selLayer=null}};
-  $("sMapQ").oninput=function(){
-    var q=this.value.trim().toLowerCase(),box=$("sMapSug");
-    if(!q){box.style.display="none";return}
-    var m=countries.filter(function(c){return c.name.toLowerCase().indexOf(q)>-1}).slice(0,8);
-    if(!m.length){box.style.display="none";return}
-    box.innerHTML="";
-    m.forEach(function(c){var b=document.createElement("button");b.type="button";b.textContent=c.name;b.onclick=function(){box.style.display="none";$("sMapQ").value=c.name;showCountry(c.feat,c.layer)};box.appendChild(b)});
-    box.style.display="block";
-  };
-  $("sMapQ").onkeydown=function(e){if(e.key==="Enter"){var first=$("sMapSug").querySelector("button");if(first)first.click()}};
-
-  $("sMapIns").onclick=function(){
-    if(!cur||!els.length||!map){toast("Open a note first");return}
-    try{
-      var box=$("sMapCanvas"),r=box.getBoundingClientRect(),cw=Math.round(r.width),ch=Math.round(r.height);
-      var c=document.createElement("canvas");c.width=cw;c.height=ch;var g=c.getContext("2d");
-      g.fillStyle="#0f172a";g.fillRect(0,0,cw,ch);
-      box.querySelectorAll("img.leaflet-tile").forEach(function(im){
-        if(!im.complete||!im.naturalWidth)return;
-        var tr=im.getBoundingClientRect();
-        g.drawImage(im,tr.left-r.left,tr.top-r.top,tr.width,tr.height);
-      });
-      var src=c.toDataURL("image/jpeg",.92);
-      var pg=cur.pages[Math.min(ap,cur.pages.length-1)],i=cur.pages.indexOf(pg),w=W-40,h=w*ch/cw;
-      if(h>pg.h-40){h=pg.h-40;w=h*cw/ch}
-      snap(i);pg.objs.push({t:"i",id:uid(),src:src,x:(W-w)/2,y:Math.max(20,(pg.h-h)/2),w:w,h:h});
-      closeSmartMap();setTool("select");sel={page:i,ids:[pg.objs.length-1]};draw(i);upd();save();
-      els[i].wrap.scrollIntoView({block:"center"});toast("World map added to slide");
-    }catch(e){toast("Could not capture map â€” try Political or Satellite style")}
-  };
-
-  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&ov.classList.contains("on")){e.stopPropagation();closeSmartMap()}},true);
-
-  /* à¦ªà§à¦°à§‹à¦¨à§‹ World map à¦¬à¦¾à¦Ÿà¦¨à¦Ÿà¦¾à¦•à§‡ à¦¨à¦¤à§à¦¨ à¦®à§à¦¯à¦¾à¦ªà§‡à¦° à¦¸à¦¾à¦¥à§‡ à¦•à¦¾à¦¨à§‡à¦•à§à¦Ÿ à¦•à¦°à¦¾ */
-  function hookBtn(){
-    var mp=$("morePop");if(!mp)return;
-    mp.querySelectorAll("button").forEach(function(b){
-      if(/world\s*map/i.test(b.textContent||"")||b.id==="mapBtn"){
-        b.onclick=function(e){e.stopPropagation();mp.style.display="none";openSmartMap()};
-      }
-    });
-  }
-  setTimeout(hookBtn,300);setTimeout(hookBtn,1200);
-  window.__smartMap={open:openSmartMap};
-})();
 /* ---------- interactive 3D world map ---------- */
 (function(){
 /*DATA*/
@@ -5747,5 +5570,172 @@ module.exports = QRCode;
 
 return module.exports})();
 window.__QR={QRCode:__m.QRCode,ECL:__m.QRErrorCorrectLevel}})();</script>
+<!-- SMART_2D_MAP_START -->
+<style>
+#mHost2D{position:absolute;inset:0;z-index:3;background:#0b1324;display:none}
+#mapOv.mode2d #mHost2D{display:block}
+#mapOv.mode2d #mHost{visibility:hidden;pointer-events:none}
+#mapOv.mode2d.has #mHost2D{right:340px}
+@media(max-width:820px){#mapOv.mode2d.has #mHost2D{right:0;bottom:46vh}}
+#mHost2D .leaflet-container{background:#0b1324!important;font-family:inherit!important}
+#mHost2D .leaflet-control-zoom a{background:#1b1d23!important;color:#e8eaee!important;border-color:#343843!important;width:36px!important;height:36px!important;line-height:36px!important;font-size:20px!important}
+#mHost2D .leaflet-control-zoom a:hover{background:#2a2d36!important;color:#d4ff3a!important}
+#mModeBtn.on2d{background:#d4ff3a!important;color:#101114!important;border-color:#d4ff3a!important;font-weight:700}
+</style>
+<script>
+(function(){
+  var map2d=null,tile2d=null,geo2d=null,sel2d=null,ready2d=false,loading2d=false,cache2d={},countries2d=[],mode2d=true;
+  var TILES={
+    sat:{url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",attr:"Â© Esri"},
+    pol:{url:"https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",attr:"Â© OSM Â© CARTO"},
+    dark:{url:"https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",attr:"Â© OSM Â© CARTO"},
+    osm:{url:"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",attr:"Â© OpenStreetMap"}
+  };
+  var REG_VIEW={Asia:[28,90,3],Europe:[52,15,4],Africa:[2,20,3],Americas:[12,-75,2],Oceania:[-22,138,3],Antarctica:[-75,0,2]};
+
+  function loadRes(tag,attrs){return new Promise(function(res,rej){var e=document.createElement(tag);for(var k in attrs)e[k]=attrs[k];e.onload=res;e.onerror=rej;document.head.appendChild(e)})}
+  function setTile2d(k){
+    if(!map2d||!window.L)return;
+    if(tile2d)map2d.removeLayer(tile2d);
+    var t=TILES[k]||TILES.pol;
+    tile2d=L.tileLayer(t.url,{maxZoom:18,minZoom:2,attribution:t.attr,crossOrigin:true}).addTo(map2d);
+  }
+  function baseSt(){return{color:"#38bdf8",weight:1,opacity:.45,fillColor:"#38bdf8",fillOpacity:.04}}
+  function hovSt(){return{color:"#d4ff3a",weight:2.2,opacity:.95,fillColor:"#d4ff3a",fillOpacity:.18}}
+  function actSt(){return{color:"#d4ff3a",weight:2.8,opacity:1,fillColor:"#d4ff3a",fillOpacity:.32}}
+  function fmtN(n){return typeof n==="number"?n.toLocaleString():"â€”"}
+
+  function showInfo2d(feat,layer){
+    var ov=document.getElementById("mapOv"),det=document.getElementById("mDet");
+    if(!ov||!det)return;
+    if(sel2d&&geo2d)geo2d.resetStyle(sel2d);
+    sel2d=layer;if(layer)layer.setStyle(actSt());
+    if(layer&&layer.getBounds)map2d.fitBounds(layer.getBounds(),{padding:[40,40],maxZoom:6,animate:true});
+    var name=(feat.properties&&feat.properties.name)||"Unknown",code=feat.id||"";
+    ov.classList.add("has");
+    setTimeout(function(){if(map2d)map2d.invalidateSize()},80);
+    det.innerHTML='<div class="dh"><div><h2>'+name+'</h2><div class="bn">Loadingâ€¦</div></div></div>';
+    function render(d){
+      if(!d){det.innerHTML='<div class="dh"><div><h2>'+name+'</h2></div></div><div class="nav"><button type="button" id="mDetClose2d">Close</button></div>';var cb=document.getElementById("mDetClose2d");if(cb)cb.onclick=closeDet2d;return}
+      var cap=(d.capital&&d.capital[0])||"â€”";
+      var curS="â€”";if(d.currencies)curS=Object.keys(d.currencies).map(function(k){var c=d.currencies[k];return c.name+(c.symbol?" ("+c.symbol+")":"")}).join(", ");
+      var fl=(d.flags&&(d.flags.png||d.flags.svg))||"";
+      var ll=(d.capitalInfo&&d.capitalInfo.latlng)||d.latlng||[];
+      var llS=ll.length===2?(ll[0].toFixed(2)+"Â°, "+ll[1].toFixed(2)+"Â°"):"â€”";
+      var popS=d.population?(d.population>=1e6?(d.population/1e6).toFixed(1)+" million":fmtN(d.population)):"â€”";
+      det.innerHTML='<div class="dh">'+(fl?'<img class="fl" src="'+fl+'" alt="">':'')+'<div><h2>'+(d.name&&d.name.common||name)+'</h2><span class="rgn" style="--c:#fb923c">'+(d.region||"World")+'</span></div></div>'+
+        '<table><tr><td>Capital Â· à¦°à¦¾à¦œà¦§à¦¾à¦¨à§€</td><td><b>'+cap+'</b></td></tr>'+
+        '<tr><td>Currency Â· à¦®à§à¦¦à§à¦°à¦¾</td><td>'+curS+'</td></tr>'+
+        '<tr><td>Area Â· à¦†à¦¯à¦¼à¦¤à¦¨</td><td>'+fmtN(d.area)+' kmÂ²</td></tr>'+
+        '<tr><td>Population Â· à¦œà¦¨à¦¸à¦‚à¦–à§à¦¯à¦¾</td><td>'+popS+'</td></tr>'+
+        '<tr><td>Region</td><td>'+(d.region||"â€”")+(d.subregion?" Â· "+d.subregion:"")+'</td></tr>'+
+        '<tr><td>Coordinates</td><td>'+llS+'</td></tr></table>'+
+        '<div class="nav"><button type="button" id="mDetClose2d">Close</button></div>';
+      var cb=document.getElementById("mDetClose2d");if(cb)cb.onclick=closeDet2d;
+    }
+    var ck=code||name;
+    if(cache2d[ck]){render(cache2d[ck]);return}
+    var url=code&&code.length===3?("https://restcountries.com/v3.1/alpha/"+encodeURIComponent(code)):("https://restcountries.com/v3.1/name/"+encodeURIComponent(name)+"?fullText=true");
+    fetch(url).then(function(r){return r.ok?r.json():null}).then(function(a){var d=Array.isArray(a)?a[0]:a;cache2d[ck]=d;render(d)}).catch(function(){render(null)});
+  }
+  function closeDet2d(){
+    var ov=document.getElementById("mapOv");if(ov)ov.classList.remove("has");
+    if(sel2d&&geo2d){geo2d.resetStyle(sel2d);sel2d=null}
+    setTimeout(function(){if(map2d)map2d.invalidateSize()},80);
+  }
+
+  async function init2d(){
+    if(ready2d||loading2d)return;loading2d=true;
+    var ld=document.getElementById("mLoad");if(ld){ld.textContent="Loading 2D interactive mapâ€¦";ld.style.display="block"}
+    try{
+      if(!window.L){
+        await loadRes("link",{rel:"stylesheet",href:"https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"});
+        await loadRes("script",{src:"https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"});
+      }
+      map2d=L.map("mHost2D",{center:[23.8,90.4],zoom:3,minZoom:2,maxZoom:18,worldCopyJump:true});
+      setTile2d("pol");
+      var gj=await fetch("https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json").then(function(r){return r.json()});
+      geo2d=L.geoJSON(gj,{
+        style:baseSt,
+        onEachFeature:function(feat,layer){
+          var nm=(feat.properties&&feat.properties.name)||"";
+          if(nm)countries2d.push({name:nm,feat:feat,layer:layer});
+          layer.on({
+            mouseover:function(){if(layer!==sel2d)layer.setStyle(hovSt())},
+            mouseout:function(){if(layer!==sel2d)geo2d.resetStyle(layer)},
+            click:function(ev){L.DomEvent.stopPropagation(ev);showInfo2d(feat,layer)}
+          });
+        }
+      }).addTo(map2d);
+      ready2d=true;
+      if(ld)ld.style.display="none";
+    }catch(e){if(ld){ld.textContent="Internet connection needed for 2D map";ld.style.display="block"}}
+    loading2d=false;
+  }
+
+  function setup(){
+    var ov=document.getElementById("mapOv"),body=document.getElementById("mBody"),top=ov&&ov.querySelector(".mTop");
+    if(!ov||!body||!top)return false;
+    if(document.getElementById("mHost2D"))return true;
+
+    var host2d=document.createElement("div");host2d.id="mHost2D";body.appendChild(host2d);
+
+    var btn=document.createElement("button");btn.id="mModeBtn";btn.type="button";btn.className="on2d";btn.textContent="2D Map";
+    btn.title="Switch between 2D Flat Map and 3D Globe";
+    var stSel=document.createElement("select");stSel.id="m2dStyle";stSel.innerHTML='<option value="pol">2D: Political</option><option value="sat">2D: Satellite</option><option value="dark">2D: Dark</option><option value="osm">2D: Street</option>';
+    stSel.onchange=function(){setTile2d(this.value)};
+
+    var ins=top.querySelector(".go");
+    top.insertBefore(btn,ins||top.lastChild);
+    top.insertBefore(stSel,btn.nextSibling);
+
+    function applyMode(){
+      ov.classList.toggle("mode2d",mode2d);
+      btn.classList.toggle("on2d",mode2d);
+      btn.textContent=mode2d?"2D Map âœ“":"3D Globe";
+      stSel.style.display=mode2d?"":"none";
+      if(mode2d&&ov.classList.contains("on")){
+        init2d().then(function(){if(map2d)setTimeout(function(){map2d.invalidateSize()},100)});
+      }
+    }
+    btn.onclick=function(e){e.stopPropagation();mode2d=!mode2d;applyMode()};
+
+    // Reset à¦¬à¦¾à¦Ÿà¦¨à§‡ à¦•à§à¦²à¦¿à¦• à¦•à¦°à¦²à§‡ 2D à¦®à§à¦¯à¦¾à¦ªà¦“ à¦°à¦¿à¦¸à§‡à¦Ÿ à¦¹à¦¬à§‡
+    top.querySelectorAll("button").forEach(function(b){
+      if(/reset/i.test(b.textContent||"")){
+        b.addEventListener("click",function(){if(mode2d&&map2d){map2d.setView([20,20],2,{animate:true});closeDet2d()}});
+      }
+    });
+
+    // à¦•à¦¨à§à¦Ÿà¦¿à¦¨à§‡à¦¨à§à¦Ÿ à¦¬à¦¾à¦Ÿà¦¨à§‡ à¦•à§à¦²à¦¿à¦• à¦•à¦°à¦²à§‡ 2D à¦®à§à¦¯à¦¾à¦ª à¦“à¦‡ à¦®à¦¹à¦¾à¦¦à§‡à¦¶à§‡ à¦œà§à¦® à¦¹à¦¬à§‡
+    var leg=document.getElementById("mLeg");
+    if(leg)leg.addEventListener("click",function(e){
+      if(!mode2d||!map2d)return;
+      var b=e.target.closest("button");if(!b)return;
+      Object.keys(REG_VIEW).forEach(function(k){if((b.textContent||"").indexOf(k)>-1){var v=REG_VIEW[k];map2d.setView([v[0],v[1]],v[2],{animate:true})}});
+    });
+
+    // à¦¸à¦¾à¦°à§à¦š à¦¬à¦•à§à¦¸à§‡ Enter à¦šà¦¾à¦ªà¦²à§‡ 2D à¦®à§à¦¯à¦¾à¦ªà§‡ à¦“à¦‡ à¦¦à§‡à¦¶à§‡ à¦šà¦²à§‡ à¦¯à¦¾à¦¬à§‡
+    var qIn=top.querySelector("input[type=search]");
+    if(qIn)qIn.addEventListener("keydown",function(e){
+      if(!mode2d||!ready2d||e.key!=="Enter")return;
+      var q=this.value.trim().toLowerCase();if(!q)return;
+      var hit=countries2d.find(function(c){return c.name.toLowerCase()===q})||countries2d.find(function(c){return c.name.toLowerCase().indexOf(q)>-1});
+      if(hit){e.preventDefault();showInfo2d(hit.feat,hit.layer)}
+    });
+
+    // World Map à¦“à¦ªà§‡à¦¨ à¦¹à¦²à§‡à¦‡ 2D à¦®à§à¦¯à¦¾à¦ª à¦šà¦¾à¦²à§ à¦¹à¦¬à§‡
+    new MutationObserver(function(){
+      if(ov.classList.contains("on")&&mode2d)applyMode();
+    }).observe(ov,{attributes:true,attributeFilter:["class"]});
+
+    applyMode();
+    return true;
+  }
+
+  var tries=0,iv=setInterval(function(){if(setup()||++tries>40)clearInterval(iv)},250);
+})();
+</script>
+<!-- SMART_2D_MAP_END -->
 </body>
 </html>
